@@ -1,0 +1,24 @@
+# Large Image Datasets
+Almirah/
+Bar_Stool/
+Bed/
+Bench/
+Bookshelf/
+Cabinet/
+Chair/
+Coffee_Table/
+Dining_Table/
+Dresser/
+Nightstand/
+Room photo/
+Sofa/
+Swivel_Chair/
+TV_Stand/
+Table/
+
+# Other
+node_modules/
+.DS_Store
+furniture-pitch-demo/
+consolidate_furniture.py
+deduplicate.py

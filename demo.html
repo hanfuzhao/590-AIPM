@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SnapSpace - Pro iOS App</title>
+    <!-- Stable Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18.2.0/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone@7.22.20/babel.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+        
+        :root {
+            --brand-brown: #5D4037;
+            --brand-beige: #D7CCC8;
+            --brand-accent: #8D6E63;
+            --ios-bg: #FDFBF9;
+        }
+
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            margin: 0;
+            background-color: #FDFBF9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        .iphone-frame {
+            width: 375px;
+            height: 812px;
+            background: var(--ios-bg);
+            border: 12px solid #2c2c2e;
+            border-radius: 55px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 50px 100px -20px rgba(0,0,0,0.9);
+        }
+
+        .notch {
+            position: absolute;
+            top: 0; left: 50%; transform: translateX(-50%);
+            width: 160px; height: 34px;
+            background: #2c2c2e;
+            border-bottom-left-radius: 20px; border-bottom-right-radius: 20px;
+            z-index: 100;
+        }
+
+        .ios-tab-bar {
+            width: 100%; height: 83px;
+            background: rgba(253, 251, 249, 0.95);
+            backdrop-filter: blur(25px);
+            border-top: 0.5px solid #E0D7D0;
+            display: flex; justify-content: space-around;
+            padding-bottom: 20px; z-index: 90;
+            flex-shrink: 0;
+        }
+
+        .scroll-view {
+            width: 100%;
+            height: 100%;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding-bottom: 100px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .scroll-view::-webkit-scrollbar { width: 4px; }
+        .scroll-view::-webkit-scrollbar-track { background: transparent; }
+        .scroll-view::-webkit-scrollbar-thumb { background: #D7CCC8; border-radius: 10px; }
+
+        .serif { font-family: 'Playfair Display', serif; }
+        .fade-in { animation: fadeIn 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+        .slide-up { animation: slideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        
+        .inspo-card { transition: all 0.4s ease; cursor: pointer; }
+        .inspo-card:hover { transform: translateY(-5px); }
+
+        .filter-panel {
+            background: rgba(215, 204, 200, 0.2);
+            border: 1px solid rgba(215, 204, 200, 0.4);
+            border-radius: 2.5rem;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .scan-line {
+            width: 100%; height: 2px;
+            background: linear-gradient(90deg, transparent, #fff, transparent);
+            position: absolute; top: 0;
+            animation: scanning 2.5s infinite linear;
+            box-shadow: 0 0 20px #fff;
+            z-index: 10;
+        }
+        @keyframes scanning { 0% { top: 0; } 100% { top: 100%; } }
+    </style>
+</head>
+<body>
+    <div id="root">
+        <div style="display:flex; justify-content:center; align-items:center; height:100vh; color:#5D4037; font-family:serif; font-style:italic;">Loading SnapSpace...</div>
+    </div>
+
+    <script type="text/babel">
+        const { useState, useMemo, useRef, useEffect } = React;
+
+        const Icons = {
+            Home: () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg>,
+            Shop: () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>,
+            Account: () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>,
+            Scan: () => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>,
+            Upload: () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>,
+            Back: () => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="m15 18-6-6 6-6"/></svg>,
+            MapPin: () => <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>,
+            Filter: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg>,
+            Check: () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5"><path d="M20 6 9 17l-5-5"/></svg>,
+            Image: () => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>,
+            Settings: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12.22 2h-.44a2 2 0 0 0-2 2l-.2.1a2 2 0 0 1-2.32-.44l-.31-.31a2 2 0 0 0-2.83 0l-1.41 1.41a2 2 0 0 0 0 2.83l.31.31a2 2 0 0 1 .44 2.32l-.1.2a2 2 0 0 0-2 2v.44a2 2 0 0 0 2 2l.2.1a2 2 0 0 1 .44 2.32l-.31.31a2 2 0 0 0 0 2.83l1.41 1.41a2 2 0 0 0 2.83 0l.31-.31a2 2 0 0 1 2.32-.44l.2.1a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2l.1-.2a2 2 0 0 1 2.32.44l.31.31a2 2 0 0 0 2.83 0l1.41-1.41a2 2 0 0 0 0-2.83l-.31-.31a2 2 0 0 1-.44-2.32l.1-.2a2 2 0 0 0 2-2v-.44a2 2 0 0 0-2-2l-.2-.1a2 2 0 0 1-.44-2.32l.31-.31a2 2 0 0 0 0-2.83l-1.41-1.41a2 2 0 0 0-2.83 0l-.31.31a2 2 0 0 1-2.32.44l-.2-.1a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+        };
+
+        const CATEGORIES = ["Chair", "Table", "Sofa", "Bookshelf", "Bed", "Lamp", "Cabinet", "Mirror", "Rug", "Desk", "Armchair", "Coffee Table", "TV Stand", "Nightstand", "Wardrobe", "Dining Table"];
+        const DISTANCES = ["1 mile", "5 miles", "10 miles", "25 miles", "50 miles", "100 miles+"];
+        const SELLER_TYPES = ["All", "Company", "Individual"];
+        const CONDITIONS = ["New", "Used"];
+        
+        const COMPANIES = ["IKEA USA", "Modern Living", "Furniture Hub", "West Elm", "Pottery Barn"];
+        const INDIVIDUALS = ["Sarah Jenkins", "Alex Rivera", "Jamie Chen", "Duke Student Union", "Emily White"];
+        const ADJECTIVES = ["Modern", "Vintage", "Minimalist", "Classic", "Sleek", "Rustic", "Elegant", "Urban", "Cozy"];
+
+        const generateRandomItem = (id) => {
+            const cat = CATEGORIES[Math.floor(Math.random() * CATEGORIES.length)];
+            const adj = ADJECTIVES[Math.floor(Math.random() * ADJECTIVES.length)];
+            const sellerType = SELLER_TYPES[Math.floor(Math.random() * (SELLER_TYPES.length - 1)) + 1];
+            let seller, cond;
+            
+            if (sellerType === 'Company') {
+                seller = COMPANIES[Math.floor(Math.random() * COMPANIES.length)];
+                cond = CONDITIONS[Math.floor(Math.random() * CONDITIONS.length)];
+            } else {
+                seller = INDIVIDUALS[Math.floor(Math.random() * INDIVIDUALS.length)];
+                cond = "Used";
+            }
+            
+            const dist = DISTANCES[Math.floor(Math.random() * DISTANCES.length)];
+            const price = Math.floor(Math.random() * 1500) + 50;
+            const ip = `192.168.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`;
+            
+            const imgKeywords = {
+                'Chair': 'chair', 'Table': 'table', 'Sofa': 'sofa', 'Bookshelf': 'bookshelf',
+                'Bed': 'bed', 'Lamp': 'lamp', 'Cabinet': 'cabinet', 'Mirror': 'mirror',
+                'Rug': 'rug', 'Desk': 'desk', 'Armchair': 'armchair', 'Coffee Table': 'coffee-table',
+                'TV Stand': 'tv-stand', 'Nightstand': 'nightstand', 'Wardrobe': 'wardrobe', 'Dining Table': 'dining-table'
+            };
+            
+            return {
+                id: `item-${id}`,
+                name: `${adj} ${cat}`,
+                cat: cat,
+                price: `$${price}`,
+                img: `https://images.unsplash.com/photo-${1500000000000 + (id * 98765) % 1000000}?w=600&h=800&fit=crop&q=80&auto=format&furniture=${imgKeywords[cat]}&no-person=true`,
+                fallbackImg: `https://loremflickr.com/600/800/furniture,${imgKeywords[cat]}?lock=${id}`,
+                seller: seller,
+                sellerType: sellerType,
+                dist: dist,
+                ip: ip,
+                cond: cond
+            };
+        };
+
+        const INITIAL_ITEMS = Array.from({ length: 50 }, (_, i) => generateRandomItem(i + 1));
+
+        const INSPO_STYLES = [
+            { id: 's1', name: "Nordic Zen", img: "https://images.unsplash.com/photo-1598300042247-d088f8ab3a91?w=600" },
+            { id: 's2', name: "Minimalist", img: "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=600" },
+            { id: 's3', name: "Modern Chinese", img: "https://images.unsplash.com/photo-1505691938895-1758d7eaa511?w=600" },
+            { id: 's4', name: "Industrial", img: "https://images.unsplash.com/photo-1534349762230-e0cadf78f7db?w=600" },
+            { id: 's5', name: "Mid-Century Noble", img: "https://images.unsplash.com/photo-1556228453-efd6c1ff04f6?w=600" }
+        ];
+
+        const App = () => {
+            const [view, setView] = useState('home');
+            const [selectedItem, setSelectedItem] = useState(null);
+            const [isScanning, setIsScanning] = useState(false);
+            const [isFilterOpen, setIsFilterOpen] = useState(false);
+            const [filters, setFilters] = useState({ cat: 'All', dist: 'All', sellerType: 'All', cond: 'All' });
+            const [marketItems, setMarketItems] = useState(INITIAL_ITEMS);
+            const videoRef = useRef(null);
+
+            useEffect(() => {
+                let stream = null;
+                if (isScanning) {
+                    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+                        .then(s => { stream = s; if (videoRef.current) videoRef.current.srcObject = s; })
+                        .catch(err => console.error("Camera error:", err));
+                }
+                return () => { if (stream) stream.getTracks().forEach(t => t.stop()); };
+            }, [isScanning]);
+
+            const handleScroll = (e) => {
+                const bottom = e.target.scrollHeight - e.target.scrollTop <= e.target.clientHeight + 100;
+                if (bottom && view === 'shop') {
+                    const moreItems = Array.from({ length: 20 }, (_, i) => generateRandomItem(marketItems.length + i + 1));
+                    setMarketItems([...marketItems, ...moreItems]);
+                }
+            };
+
+            const Home = () => (
+                <div className="scroll-view fade-in bg-[#FDFBF9]">
+                    <div className="px-8 pt-20 pb-10">
+                        <h1 className="serif text-5xl text-[#5D4037] tracking-tight mb-2">SnapSpace</h1>
+                        <p className="text-[#8D6E63] text-sm font-semibold tracking-widest uppercase opacity-80 italic">Live, Design, Sell Freely</p>
+                    </div>
+                    <div className="px-6 space-y-10">
+                        <div className="relative group overflow-hidden rounded-[3.5rem] aspect-[4/5] shadow-2xl shadow-[#5D4037]/30">
+                            <img src="https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?w=800" className="absolute inset-0 w-full h-full object-cover transition-transform duration-[2s] group-hover:scale-110" />
+                            <div className="absolute inset-0 bg-gradient-to-t from-[#5D4037]/95 via-[#5D4037]/20 to-transparent" />
+                            <div className="absolute bottom-0 p-8 w-full text-center">
+                                <div className="bg-white/10 backdrop-blur-2xl rounded-3xl p-8 border border-white/20">
+                                    <h2 className="serif text-3xl text-white mb-2 italic">Scan Room</h2>
+                                    <p className="text-white/70 text-[10px] leading-relaxed mb-6 font-medium tracking-wide">AI-spatial matching for your unique environment. or upload room photo.</p>
+                                    <button onClick={() => setIsScanning(true)} className="w-full bg-white text-[#5D4037] py-4 rounded-2xl font-black text-[10px] uppercase tracking-[0.3em] shadow-xl active:scale-95 transition-all">Start Shopping</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="bg-[#D7CCC8]/25 rounded-[3rem] p-10 border border-[#D7CCC8]/40 flex flex-col items-center text-center">
+                            <div className="bg-[#5D4037] text-white p-6 rounded-full shadow-2xl mb-6"><Icons.Upload /></div>
+                            <h3 className="serif text-2xl text-[#5D4037] mb-2 uppercase tracking-tight">Sell Item</h3>
+                            <p className="text-[11px] text-[#8D6E63] font-semibold leading-relaxed max-w-[85%]">Visual appraisal powered by 22,065 historical data points.</p>
+                            <button className="mt-8 px-10 py-4 bg-[#5D4037] text-white rounded-full font-black text-[10px] uppercase tracking-widest shadow-lg shadow-[#5D4037]/30">Quick Appraisal</button>
+                        </div>
+                        <div className="space-y-6 pb-10">
+                            <div className="px-2 flex justify-between items-end">
+                                <h4 className="serif text-2xl text-[#5D4037] italic">Design Styles</h4>
+                                <span className="text-[9px] font-black text-[#D7CCC8] uppercase tracking-widest">Inspiration</span>
+                            </div>
+                            <div className="flex gap-5 overflow-x-auto scroll-hide px-2">
+                                {INSPO_STYLES.map(style => (
+                                    <div key={style.id} onClick={() => {setView('shop'); setSelectedItem(marketItems[0]);}} className="inspo-card min-w-[240px] flex flex-col">
+                                        <div className="aspect-[3/4] rounded-[2.5rem] overflow-hidden border border-[#D7CCC8]/30 shadow-lg mb-4">
+                                            <img src={style.img} className="w-full h-full object-cover grayscale-[0.3] hover:grayscale-0 transition-all duration-700" />
+                                        </div>
+                                        <div className="px-4">
+                                            <p className="serif text-lg text-[#5D4037] mb-1">{style.name}</p>
+                                            <p className="text-[9px] font-bold text-[#8D6E63] uppercase tracking-widest flex items-center gap-1">Explore Pieces</p>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const Marketplace = () => (
+                <div className="h-full flex flex-col bg-[#FDFBF9] fade-in">
+                    <div className="flex-shrink-0 pt-16 px-6 pb-4">
+                        <div className="flex justify-between items-end mb-6">
+                            <div>
+                                <h2 className="serif text-4xl text-[#5D4037]">Market</h2>
+                                <p className="text-[10px] font-bold text-[#8D6E63] uppercase tracking-widest">Global Collection</p>
+                            </div>
+                            <button onClick={() => setIsFilterOpen(!isFilterOpen)} className={`p-3 rounded-2xl border transition-all ${isFilterOpen ? 'bg-[#5D4037] text-white' : 'bg-white text-[#5D4037] border-[#E0D7D0] shadow-sm'}`}>
+                                <Icons.Filter />
+                            </button>
+                        </div>
+
+                        {isFilterOpen && (
+                            <div className="slide-up overflow-y-auto max-h-[450px] scroll-hide">
+                                <div className="filter-panel shadow-xl">
+                                    <p className="text-[9px] font-black text-[#8D6E63] uppercase tracking-widest mb-4">Category</p>
+                                    <div className="flex flex-wrap gap-2 mb-6">
+                                        {["All", ...CATEGORIES].map(c => (
+                                            <button key={c} onClick={() => setFilters({...filters, cat: c})} className={`px-4 py-2 rounded-full text-[10px] font-bold transition-all ${filters.cat === c ? 'bg-[#5D4037] text-white shadow-md' : 'bg-white text-[#8D6E63] border border-[#E0D7D0]'}`}>{c}</button>
+                                        ))}
+                                    </div>
+                                    
+                                    <p className="text-[9px] font-black text-[#8D6E63] uppercase tracking-widest mb-4">Seller Type</p>
+                                    <div className="flex flex-wrap gap-2 mb-6">
+                                        {SELLER_TYPES.map(t => (
+                                            <button key={t} onClick={() => setFilters({...filters, sellerType: t, cond: 'All'})} className={`px-4 py-2 rounded-full text-[10px] font-bold border transition-all ${filters.sellerType === t ? 'bg-[#5D4037] text-white shadow-md' : 'bg-white text-[#8D6E63] border-[#E0D7D0]'}`}>{t}</button>
+                                        ))}
+                                    </div>
+
+                                    {filters.sellerType !== 'All' && (
+                                        <React.Fragment>
+                                            <p className="text-[9px] font-black text-[#8D6E63] uppercase tracking-widest mb-4">Condition</p>
+                                            <div className="flex gap-2 mb-6">
+                                                {filters.sellerType === 'Company' ? (
+                                                    ["All", ...CONDITIONS].map(c => (
+                                                        <button key={c} onClick={() => setFilters({...filters, cond: c})} className={`px-4 py-2 rounded-full text-[10px] font-bold border transition-all ${filters.cond === c ? 'bg-[#5D4037] text-white shadow-md' : 'bg-white text-[#8D6E63] border-[#E0D7D0]'}`}>{c}</button>
+                                                    ))
+                                                ) : (
+                                                    <button className="px-4 py-2 rounded-full text-[10px] font-bold bg-[#5D4037] text-white shadow-md">Used Only</button>
+                                                )}
+                                            </div>
+                                        </React.Fragment>
+                                    )}
+
+                                    <p className="text-[9px] font-black text-[#8D6E63] uppercase tracking-widest mb-4">Distance</p>
+                                    <div className="flex flex-wrap gap-2">
+                                        {["All", ...DISTANCES].map(d => (
+                                            <button key={d} onClick={() => setFilters({...filters, dist: d})} className={`px-4 py-2 rounded-full text-[10px] font-bold border transition-all ${filters.dist === d ? 'bg-[#5D4037] text-white shadow-md' : 'bg-white text-[#8D6E63] border-[#E0D7D0]'}`}>{d}</button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="scroll-view px-6" onScroll={handleScroll}>
+                        <div className="grid grid-cols-2 gap-5">
+                            {marketItems.filter(item => {
+                                if (filters.cat !== 'All' && item.cat !== filters.cat) return false;
+                                if (filters.sellerType !== 'All' && item.sellerType !== filters.sellerType) return false;
+                                if (filters.cond !== 'All' && item.cond !== filters.cond && filters.sellerType === 'Company') return false;
+                                if (filters.dist !== 'All' && item.dist !== filters.dist) return false;
+                                return true;
+                            }).map(item => (
+                                <div key={item.id} onClick={() => setSelectedItem(item)} className="bg-white rounded-[2rem] overflow-hidden border border-[#E0D7D0]/40 shadow-sm active:scale-95 transition-all group cursor-pointer">
+                                    <div className="h-40 overflow-hidden bg-gray-100 relative">
+                                        <img 
+                                            src={item.img} 
+                                            onError={(e) => { e.target.src = item.fallbackImg; }}
+                                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" 
+                                            alt={item.name}
+                                        />
+                                        <div className="absolute top-2 left-2 bg-white/80 backdrop-blur-md px-2 py-1 rounded-lg text-[7px] font-black text-[#5D4037] uppercase tracking-tighter">
+                                            {item.sellerType}
+                                        </div>
+                                    </div>
+                                    <div className="p-4">
+                                        <p className="text-[11px] font-black text-[#5D4037] truncate mb-1">{item.name}</p>
+                                        <div className="flex justify-between items-center">
+                                            <span className="text-sm font-black text-[#8D6E63]">{item.price}</span>
+                                            <span className="text-[9px] text-[#D7CCC8] font-bold">{item.cond}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                        <div className="h-20 flex items-center justify-center">
+                            <div className="w-5 h-5 border-2 border-[#5D4037] border-t-transparent rounded-full animate-spin"></div>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const AccountView = () => (
+                <div className="scroll-view fade-in bg-[#FDFBF9] px-8 pt-20">
+                    <div className="flex items-center justify-between mb-10">
+                        <h2 className="serif text-4xl text-[#5D4037]">Account</h2>
+                        <button className="p-3 bg-[#D7CCC8]/20 rounded-2xl text-[#5D4037]"><Icons.Settings /></button>
+                    </div>
+
+                    <div className="flex flex-col items-center mb-12">
+                        <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-white shadow-2xl mb-6">
+                            <img src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400" className="w-full h-full object-cover" />
+                        </div>
+                        <h3 className="serif text-2xl text-[#5D4037] mb-1">Jerry Duke</h3>
+                        <p className="text-[10px] font-black text-[#8D6E63] uppercase tracking-widest">Duke University • Class of 2026</p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4 mb-10">
+                        <div className="bg-white p-6 rounded-[2.5rem] border border-[#D7CCC8]/30 shadow-sm text-center">
+                            <p className="text-2xl font-black text-[#5D4037]">12</p>
+                            <p className="text-[9px] font-bold text-[#8D6E63] uppercase tracking-widest">My Listings</p>
+                        </div>
+                        <div className="bg-white p-6 rounded-[2.5rem] border border-[#D7CCC8]/30 shadow-sm text-center">
+                            <p className="text-2xl font-black text-[#5D4037]">4.9</p>
+                            <p className="text-[9px] font-bold text-[#8D6E63] uppercase tracking-widest">Rating</p>
+                        </div>
+                    </div>
+
+                    <div className="space-y-4">
+                        {['Purchases', 'Favorites', 'Payment Methods', 'Help Center'].map(item => (
+                            <button key={item} className="w-full flex items-center justify-between p-6 bg-white rounded-[2rem] border border-[#D7CCC8]/20 shadow-sm group active:scale-95 transition-all">
+                                <span className="text-sm font-bold text-[#5D4037]">{item}</span>
+                                <div className="rotate-180 text-[#D7CCC8] group-hover:text-[#5D4037] transition-colors"><Icons.Back /></div>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            );
+
+            const DetailView = ({ item }) => (
+                <div className="absolute inset-0 bg-[#FDFBF9] z-[300] slide-up overflow-hidden">
+                    <div className="scroll-view">
+                        <div className="relative h-[450px] shadow-2xl">
+                            <img src={item.img} onError={(e) => { e.target.src = item.fallbackImg; }} className="w-full h-full object-cover" />
+                            <button onClick={() => setSelectedItem(null)} className="absolute top-14 left-6 bg-black/20 p-3 rounded-full text-white shadow-lg backdrop-blur-md"><Icons.Back /></button>
+                        </div>
+                        <div className="p-10 -mt-12 bg-[#FDFBF9] rounded-t-[4rem] relative">
+                            <div className="flex justify-between items-start mb-8">
+                                <div className="max-w-[70%]">
+                                    <h2 className="serif text-4xl text-[#5D4037] leading-[1.1] mb-3">{item.name}</h2>
+                                    <div className="flex flex-col gap-1">
+                                        <p className="text-[#8D6E63] font-bold text-[10px] uppercase tracking-widest flex items-center gap-1">Seller: {item.seller} ({item.sellerType})</p>
+                                        <p className="text-[#D7CCC8] font-bold text-[9px] uppercase tracking-widest flex items-center gap-1"><Icons.MapPin /> {item.dist} away • IP: {item.ip}</p>
+                                    </div>
+                                </div>
+                                <div className="text-right">
+                                    <p className="text-3xl font-black text-[#5D4037]">{item.price}</p>
+                                    <p className="text-[10px] text-[#D7CCC8] font-bold mt-1">Condition: {item.cond}</p>
+                                </div>
+                            </div>
+                            <div className="bg-[#5D4037]/5 p-8 rounded-[3rem] border border-[#5D4037]/10 mb-10">
+                                <div className="flex items-center gap-3 mb-5 text-[#5D4037]">
+                                    <div className="bg-[#5D4037] text-white p-1.5 rounded-full flex items-center justify-center"><Icons.Check /></div>
+                                    <h4 className="font-black text-[10px] uppercase tracking-[0.2em]">Verified Listing</h4>
+                                </div>
+                                <p className="text-[10px] text-[#8D6E63] leading-relaxed font-medium opacity-90">
+                                    Our AI has verified this listing based on 22,065 historical data points to ensure fair pricing and item authenticity.
+                                </p>
+                            </div>
+                            <button className="w-full bg-[#5D4037] text-white py-6 rounded-[2.5rem] font-black text-[11px] uppercase tracking-[0.3em] shadow-2xl shadow-[#5D4037]/40 active:scale-95 transition-all">Start Inquire</button>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const CameraView = () => (
+                <div className="absolute inset-0 bg-black z-[200] flex flex-col slide-up overflow-hidden">
+                    <div className="relative flex-grow">
+                        <video ref={videoRef} autoPlay playsInline className="absolute inset-0 w-full h-full object-cover grayscale-[0.3]" />
+                        <div className="scan-line" />
+                        <button onClick={() => setIsScanning(false)} className="absolute top-14 left-6 bg-black/40 p-3 rounded-full text-white"><Icons.Back /></button>
+                        <div className="absolute top-20 left-0 w-full text-center">
+                            <div className="bg-white/10 backdrop-blur-md inline-block px-4 py-1.5 rounded-full border border-white/20">
+                                <p className="text-[10px] font-black text-white uppercase tracking-[0.2em]">Ready to Scan</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="bg-black/90 p-8 pt-6 pb-12">
+                        <button onClick={() => setIsScanning(false)} className="w-full bg-white text-black py-5 rounded-[2.5rem] font-black text-[11px] uppercase tracking-[0.3em]">Analyze Space</button>
+                        <div className="mt-4 flex items-center gap-4">
+                            <div className="h-[1px] bg-white/20 flex-grow"></div>
+                            <span className="text-[9px] font-black text-white/40 uppercase tracking-widest">or upload photo</span>
+                            <div className="h-[1px] bg-white/20 flex-grow"></div>
+                        </div>
+                        <label className="mt-4 w-full bg-white/5 border border-white/10 text-white/60 py-4 rounded-[2.5rem] font-black text-[10px] uppercase tracking-[0.2em] flex items-center justify-center gap-2 cursor-pointer">
+                            <Icons.Image size={16} /> Gallery Upload
+                            <input type="file" className="hidden" accept="image/*" />
+                        </label>
+                    </div>
+                </div>
+            );
+
+            return (
+                <div className="iphone-frame shadow-[0_50px_100px_-20px_rgba(0,0,0,0.9)]">
+                    <div className="notch"></div>
+                    <div className="flex-grow relative flex flex-col bg-[#FDFBF9] overflow-hidden">
+                        {isScanning ? <CameraView /> : (
+                            <React.Fragment>
+                                {view === 'home' && <Home />}
+                                {view === 'shop' && <Marketplace />}
+                                {view === 'account' && <AccountView />}
+                                {selectedItem && <DetailView item={selectedItem} />}
+                            </React.Fragment>
+                        )}
+                    </div>
+                    {!selectedItem && !isScanning && (
+                        <div className="ios-tab-bar">
+                            <button onClick={() => setView('home')} className={`flex flex-col items-center pt-3 transition-all duration-500 ${view === 'home' ? 'text-[#5D4037] scale-110' : 'text-[#D7CCC8]'}`}><Icons.Home /><span className="text-[9px] font-black mt-1.5 uppercase tracking-tighter">Snap</span></button>
+                            <button onClick={() => setView('shop')} className={`flex flex-col items-center pt-3 transition-all duration-500 ${view === 'shop' ? 'text-[#5D4037] scale-110' : 'text-[#D7CCC8]'}`}><Icons.Shop /><span className="text-[9px] font-black mt-1.5 uppercase tracking-tighter">Market</span></button>
+                            <button onClick={() => setView('account')} className={`flex flex-col items-center pt-3 transition-all duration-500 ${view === 'account' ? 'text-[#5D4037] scale-110' : 'text-[#D7CCC8]'}`}><Icons.Account /><span className="text-[9px] font-black mt-1.5 uppercase tracking-tighter">Account</span></button>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
+
